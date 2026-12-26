@@ -1,0 +1,13 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+<p style="display:inline-block;padding:4px 10px;border-radius:999px;background:#E8F8EF;color:#047A38;font-size:12px;font-weight:600;">Sign-in verification</p>
+<h1>{{if .Firstname}}Hi {{.Firstname}}, {{end}}your login code</h1>
+<p>Use this one-time code to sign in to ZelqoPay. It expires in 10 minutes and works once.</p>
+<p style="margin: 28px 0; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 32px; letter-spacing: 0.28em; font-weight: 700; color: #081834;">{{.Code}}</p>
+{{template "mail::panel" (render "warning" .)}}
+{{end}}
+
+{{define "warning"}}
+<strong>Never share this code.</strong> ZelqoPay will never ask for it by phone, chat, or email. If you did not request this, you can ignore this message.
+{{end}}

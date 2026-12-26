@@ -1,0 +1,14 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+<h1>Welcome, {{.User.Firstname}}</h1>
+<p>Your ZelqoPay wallet is ready. Fund it, send money, and track every movement from one ledger-backed balance.</p>
+{{template "mail::panel" (render "details" .)}}
+{{template "mail::button" (dict "Label" "Open your wallet" "URL" (config.App.URL))}}
+{{end}}
+
+{{define "details"}}
+<strong>Account</strong><br>
+{{.User.DisplayName}}<br>
+{{if .User.Email}}{{.User.Email}}{{end}}
+{{end}}

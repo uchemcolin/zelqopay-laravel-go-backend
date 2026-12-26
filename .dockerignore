@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+node_modules
+storage/logs/*
+storage/framework/air
+storage/framework/air-queue
+storage/app/private/*
+!storage/app/private/.gitignore
+storage/app/public/*
+!storage/app/public/.gitignore
+public/build
+app
+*.exe
+.agents
+.codex
+.cursor

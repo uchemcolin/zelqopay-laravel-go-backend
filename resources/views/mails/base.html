@@ -1,0 +1,22 @@
+{{template "mail::layout" .}}
+
+{{define "head"}}
+<style>
+  .content h1 { color: #081834; font-size: 24px; }
+  .content p { color: #243044; }
+</style>
+{{end}}
+
+{{define "header"}}
+<tr>
+  <td style="padding: 28px 0 12px; text-align: center;">
+    <a href="{{config.App.URL}}" style="text-decoration: none; color: #081834; font-size: 22px; font-weight: 700; letter-spacing: -0.03em;">
+      Zelqo<span style="color: #04AC4C;">Pay</span>
+    </a>
+  </td>
+</tr>
+{{end}}
+
+{{define "footer"}}
+{{template "mail::footer" "ZelqoPay · Move money with confidence. We will never ask for your login code."}}
+{{end}}

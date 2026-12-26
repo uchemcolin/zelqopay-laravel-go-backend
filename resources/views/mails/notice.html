@@ -1,0 +1,15 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+<h1>{{.Title}}</h1>
+<p>{{if .Firstname}}Hi {{.Firstname}}, {{end}}{{.Body}}</p>
+{{if .Amount}}
+<p style="margin: 24px 0; text-align: center; font-size: 32px; font-weight: 700; color: #04AC4C;">{{.Amount}}</p>
+{{end}}
+{{template "mail::panel" (render "meta" .)}}
+{{end}}
+
+{{define "meta"}}
+{{if .Status}}<strong>Status</strong><br>{{.Status}}<br><br>{{end}}
+{{if .Reference}}<strong>Reference</strong><br>{{.Reference}}{{end}}
+{{end}}
