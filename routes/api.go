@@ -23,11 +23,10 @@ import (
 )
 
 // API registers JSON routes under Laravel Go's /api prefix.
-// First-party clients call /api/v1. /api stays mounted during rollout so the
-// live Nuxt Worker can keep working until it is rebuilt. Paystack still posts
-// to /api/webhooks/paystack, so that path remains after the client cutover.
+// First-party clients call /api/v1. Paystack still posts to
+// /api/webhooks/paystack, so that unversioned webhook path stays mounted.
 func API(route *routing.Router, cfg *config.Config) {
-	registerClientRoutes(route)
+	route.Post("/webhooks/paystack", webhooks.Paystack)
 	registerClientRoutes(route.Prefix("/v1"))
 }
 

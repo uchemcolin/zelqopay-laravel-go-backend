@@ -19,11 +19,11 @@ func TestTheAPIReportsLaravelsVersion(t *testing.T) {
 		AssertJSONPath("api", "v1")
 }
 
-func TestLegacyAPIStillServesClientsDuringRollout(t *testing.T) {
+func TestLegacyClientRoutesAreGone(t *testing.T) {
 	client := tests.New(t)
 
-	client.GetJSON("/api/version").AssertOK().AssertJSONPath("app", "ZelqoPay")
-	client.GetJSON("/api/wallet").AssertUnauthorized()
+	client.GetJSON("/api/version").AssertNotFound()
+	client.GetJSON("/api/wallet").AssertNotFound()
 }
 
 func TestV1WalletRequiresAuth(t *testing.T) {
