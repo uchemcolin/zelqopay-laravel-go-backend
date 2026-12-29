@@ -1,3 +1,4 @@
+// Queued jobs credit provider events, deliver mail, retry payouts, expire funding, and run reconciliation.
 package jobs
 
 import "app/actions"

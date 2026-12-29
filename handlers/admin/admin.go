@@ -1,3 +1,4 @@
+// Admin handlers list users and money movement, review KYC, reverse or retry transactions, and run reconciliation. RequireAdmin is enforced on the route group.
 package admin
 
 import (

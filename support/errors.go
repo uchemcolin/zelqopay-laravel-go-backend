@@ -1,3 +1,4 @@
+// HTTP error helpers map domain failures to 401, 403, 404, and 422.
 package support
 
 import "net/http"

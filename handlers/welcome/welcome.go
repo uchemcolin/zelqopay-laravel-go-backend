@@ -1,3 +1,4 @@
+// Welcome is leftover from the Laravel Go skeleton and is not part of the wallet API.
 package welcome
 
 import (

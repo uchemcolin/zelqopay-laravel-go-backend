@@ -1,3 +1,4 @@
+// Notify writes an in-app row and queues email. Mail failure must not roll back the money movement.
 package actions
 
 import (

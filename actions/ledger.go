@@ -1,3 +1,4 @@
+// Ledger posting is the money source of truth. Account rows are locked in UUID order to avoid deadlocks, then cached balances are rebuilt from entries.
 package actions
 
 import (
@@ -91,6 +92,7 @@ func DisplayBalanceKobo(ctx context.Context, accountID uuid.UUID) (int64, error)
 }
 
 func LockAccounts(ctx context.Context, ids ...uuid.UUID) error {
+	// Lock in UUID order so two transfers that touch the same wallets cannot deadlock.
 	sorted := append([]uuid.UUID(nil), ids...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].String() < sorted[j].String() })
 

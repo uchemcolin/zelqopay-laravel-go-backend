@@ -1,3 +1,4 @@
+// Withdrawal handlers store Nigerian bank accounts and start payouts. Failed payouts reverse the wallet debit.
 package withdrawals
 
 import (

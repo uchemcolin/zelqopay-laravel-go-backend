@@ -34,13 +34,13 @@ type historyResponse struct {
 
 func TestUnauthenticatedWalletIsRejected(t *testing.T) {
 	client := tests.New(t)
-	client.GetJSON("/api/wallet").AssertUnauthorized()
+	client.GetJSON("/api/v1/wallet").AssertUnauthorized()
 }
 
 func TestNonAdminCannotOpenAdminRoutes(t *testing.T) {
 	client := tests.New(t)
 	token := registerUser(t, client, "user@example.test", "08011111111")
-	client.WithToken(token).GetJSON("/api/admin/transactions").AssertForbidden()
+	client.WithToken(token).GetJSON("/api/v1/admin/transactions").AssertForbidden()
 }
 
 func TestRegisterLoginAndTransfer(t *testing.T) {
@@ -50,17 +50,17 @@ func TestRegisterLoginAndTransfer(t *testing.T) {
 
 	fundWallet(t, client, sender, 50_000)
 
-	client.WithToken(sender).WithHeader("Idempotency-Key", "tx-1").PostJSON("/api/transfers", map[string]any{
+	client.WithToken(sender).WithHeader("Idempotency-Key", "tx-1").PostJSON("/api/v1/transfers", map[string]any{
 		"recipient":   "receiver@example.test",
 		"amount_kobo": 10_000,
 	}).AssertCreated()
 
-	client.WithToken(sender).WithHeader("Idempotency-Key", "tx-1").PostJSON("/api/transfers", map[string]any{
+	client.WithToken(sender).WithHeader("Idempotency-Key", "tx-1").PostJSON("/api/v1/transfers", map[string]any{
 		"recipient":   "receiver@example.test",
 		"amount_kobo": 10_000,
 	}).AssertCreated()
 
-	client.WithToken(sender).GetJSON("/api/wallet").AssertOK().AssertJSONPath("balance_kobo", 40_000)
+	client.WithToken(sender).GetJSON("/api/v1/wallet").AssertOK().AssertJSONPath("balance_kobo", 40_000)
 
 	if err := actions.AssertLedgerBalanced(client.Context()); err != nil {
 		t.Fatal(err)
@@ -118,22 +118,22 @@ func TestConcurrentTransfersCannotOverdraw(t *testing.T) {
 func TestWebhookReplayCreditsOnce(t *testing.T) {
 	client := tests.New(t)
 	token := registerUser(t, client, "fund@example.test", "08066666666")
-	created := client.WithToken(token).WithHeader("Idempotency-Key", "fund-1").PostJSON("/api/funding", map[string]any{
+	created := client.WithToken(token).WithHeader("Idempotency-Key", "fund-1").PostJSON("/api/v1/funding", map[string]any{
 		"amount_kobo": 25_000,
 	}).AssertCreated().JSON[fundingResponse]()
 
 	payload := []byte(`{"event":"charge.success","data":{"id":"evt-1","reference":"` + created.Transaction.Reference + `","amount":25000,"status":"success"}}`)
 	sig := paystack.SignMock("", payload)
 
-	client.WithHeader("x-paystack-signature", sig).PostBody("/api/webhooks/paystack", "application/json", payload).AssertOK()
-	client.WithHeader("x-paystack-signature", sig).PostBody("/api/webhooks/paystack", "application/json", payload).AssertOK()
+	client.WithHeader("x-paystack-signature", sig).PostBody("/api/v1/webhooks/paystack", "application/json", payload).AssertOK()
+	client.WithHeader("x-paystack-signature", sig).PostBody("/api/v1/webhooks/paystack", "application/json", payload).AssertOK()
 
-	client.WithToken(token).GetJSON("/api/wallet").AssertOK().AssertJSONPath("balance_kobo", 25_000)
+	client.WithToken(token).GetJSON("/api/v1/wallet").AssertOK().AssertJSONPath("balance_kobo", 25_000)
 }
 
 func TestBadWebhookSignatureIsRejected(t *testing.T) {
 	client := tests.New(t)
-	client.WithHeader("x-paystack-signature", "nope").PostJSON("/api/webhooks/paystack", map[string]any{
+	client.WithHeader("x-paystack-signature", "nope").PostJSON("/api/v1/webhooks/paystack", map[string]any{
 		"event": "charge.success",
 		"data":  map[string]any{"id": 1, "reference": "missing"},
 	}).AssertUnauthorized()
@@ -142,7 +142,7 @@ func TestBadWebhookSignatureIsRejected(t *testing.T) {
 func TestAuthBurstReturnsTooManyRequests(t *testing.T) {
 	client := tests.New(t)
 	for i := 0; i < 15; i++ {
-		res := client.PostJSON("/api/auth/login", map[string]any{"login": "nobody@example.test", "password": "wrong-password"})
+		res := client.PostJSON("/api/v1/auth/login", map[string]any{"login": "nobody@example.test", "password": "wrong-password"})
 		if i >= 10 {
 			res.AssertTooManyRequests()
 			return
@@ -157,12 +157,12 @@ func TestAdminReverseWritesAudit(t *testing.T) {
 	admin := login(t, client, "admin@zelqopay.test")
 	ada := login(t, client, "ada@zelqopay.test")
 
-	history := client.WithToken(ada).GetJSON("/api/transactions").AssertOK().JSON[historyResponse]()
+	history := client.WithToken(ada).GetJSON("/api/v1/transactions").AssertOK().JSON[historyResponse]()
 	if len(history.Data) == 0 {
 		t.Fatal("expected seeded transactions")
 	}
 
-	client.WithToken(admin).PostJSON("/api/admin/transactions/"+history.Data[0].ID.String()+"/reverse", map[string]any{
+	client.WithToken(admin).PostJSON("/api/v1/admin/transactions/"+history.Data[0].ID.String()+"/reverse", map[string]any{
 		"reason": "duplicate payout",
 	}).AssertOK()
 
@@ -183,13 +183,13 @@ func TestWithdrawalFailureReversesDebit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bank := client.WithToken(token).PostJSON("/api/bank-accounts", map[string]any{
+	bank := client.WithToken(token).PostJSON("/api/v1/bank-accounts", map[string]any{
 		"bank_code":      "058",
 		"account_number": "0123456789",
 		"account_name":   "Cash Out",
 	}).AssertCreated().JSON[models.BankAccount]()
 
-	created := client.WithToken(token).WithHeader("Idempotency-Key", "wdl-1").PostJSON("/api/withdrawals", map[string]any{
+	created := client.WithToken(token).WithHeader("Idempotency-Key", "wdl-1").PostJSON("/api/v1/withdrawals", map[string]any{
 		"bank_account_id": bank.ID.String(),
 		"amount_kobo":     10_000,
 	}).AssertCreated().JSON[models.Transaction]()
@@ -202,12 +202,12 @@ func TestWithdrawalFailureReversesDebit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.WithToken(token).GetJSON("/api/wallet").AssertOK().AssertJSONPath("balance_kobo", 40_000)
+	client.WithToken(token).GetJSON("/api/v1/wallet").AssertOK().AssertJSONPath("balance_kobo", 40_000)
 }
 
 func registerUser(t *testing.T, client *laraveltest.Client, email, phone string) string {
 	t.Helper()
-	result := client.PostJSON("/api/auth/register", map[string]any{
+	result := client.PostJSON("/api/v1/auth/register", map[string]any{
 		"firstname": "Test",
 		"lastname":  "User",
 		"email":    email,
@@ -222,7 +222,7 @@ func registerUser(t *testing.T, client *laraveltest.Client, email, phone string)
 
 func login(t *testing.T, client *laraveltest.Client, email string) string {
 	t.Helper()
-	result := client.PostJSON("/api/auth/login", map[string]any{
+	result := client.PostJSON("/api/v1/auth/login", map[string]any{
 		"login":    email,
 		"password": "password",
 		"device":   "test",
@@ -232,7 +232,7 @@ func login(t *testing.T, client *laraveltest.Client, email string) string {
 
 func fundWallet(t *testing.T, client *laraveltest.Client, token string, amount int64) {
 	t.Helper()
-	created := client.WithToken(token).WithHeader("Idempotency-Key", "fund-"+token[:8]).PostJSON("/api/funding", map[string]any{
+	created := client.WithToken(token).WithHeader("Idempotency-Key", "fund-"+token[:8]).PostJSON("/api/v1/funding", map[string]any{
 		"amount_kobo": amount,
 	}).AssertCreated().JSON[fundingResponse]()
 
@@ -243,7 +243,7 @@ func fundWallet(t *testing.T, client *laraveltest.Client, token string, amount i
 
 func TestRegisterRejectsInvalidPhone(t *testing.T) {
 	client := tests.New(t)
-	client.PostJSON("/api/auth/register", map[string]any{
+	client.PostJSON("/api/v1/auth/register", map[string]any{
 		"firstname": "Ada",
 		"lastname":  "Okafor",
 		"email":     "badphone@example.test",
@@ -251,7 +251,7 @@ func TestRegisterRejectsInvalidPhone(t *testing.T) {
 		"password":  "password123",
 	}).AssertUnprocessable()
 
-	client.PostJSON("/api/auth/register", map[string]any{
+	client.PostJSON("/api/v1/auth/register", map[string]any{
 		"firstname": "Ada",
 		"lastname":  "Okafor",
 		"email":     "intlplain@example.test",
@@ -262,7 +262,7 @@ func TestRegisterRejectsInvalidPhone(t *testing.T) {
 
 func TestRegisterAcceptsInternationalAndNigerianPhones(t *testing.T) {
 	client := tests.New(t)
-	intl := client.PostJSON("/api/auth/register", map[string]any{
+	intl := client.PostJSON("/api/v1/auth/register", map[string]any{
 		"firstname":  "Ada",
 		"middlename": "Chioma",
 		"lastname":   "Okafor",
@@ -277,7 +277,7 @@ func TestRegisterAcceptsInternationalAndNigerianPhones(t *testing.T) {
 		t.Fatal("expected middlename")
 	}
 
-	client.PostJSON("/api/auth/register", map[string]any{
+	client.PostJSON("/api/v1/auth/register", map[string]any{
 		"firstname": "Chidi",
 		"lastname":  "Nwosu",
 		"email":     "local@example.test",
@@ -285,7 +285,7 @@ func TestRegisterAcceptsInternationalAndNigerianPhones(t *testing.T) {
 		"password":  "password123",
 	}).AssertCreated()
 
-	client.PostJSON("/api/auth/login", map[string]any{
+	client.PostJSON("/api/v1/auth/login", map[string]any{
 		"login":    "08031234567",
 		"password": "password123",
 	}).AssertOK()
@@ -294,9 +294,9 @@ func TestRegisterAcceptsInternationalAndNigerianPhones(t *testing.T) {
 func TestOTPLoginIssuesToken(t *testing.T) {
 	client := tests.New(t)
 	_ = registerUser(t, client, "otp@example.test", "08088888888")
-	requested := client.PostJSON("/api/auth/otp/request", map[string]any{"email": "otp@example.test"}).AssertOK()
+	requested := client.PostJSON("/api/v1/auth/otp/request", map[string]any{"email": "otp@example.test"}).AssertOK()
 	code := requested.JSON[map[string]any]()["debug_code"].(string)
-	client.PostJSON("/api/auth/otp/verify", map[string]any{"email": "otp@example.test", "code": code}).AssertOK()
+	client.PostJSON("/api/v1/auth/otp/verify", map[string]any{"email": "otp@example.test", "code": code}).AssertOK()
 }
 
 var _ = http.StatusOK

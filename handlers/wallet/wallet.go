@@ -1,3 +1,4 @@
+// Wallet handlers return the signed-in user balance and paginated history. Balance reads prefer cached_balance_kobo.
 package wallet
 
 import (

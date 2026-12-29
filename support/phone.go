@@ -1,3 +1,4 @@
+// Phone validation accepts +234... or Nigerian 080... and stores E.164.
 package support
 
 import (

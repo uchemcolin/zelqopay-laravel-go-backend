@@ -1,3 +1,4 @@
+// Auth handlers register users, issue bearer tokens, and run email OTP login. Password and OTP share the same token table.
 package auth
 
 import (

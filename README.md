@@ -42,9 +42,11 @@ Native Flutter apps do not send an `Origin` header, so CORS does not apply to An
 
 ## Auth
 
-- `POST /api/auth/register` with `firstname`, `lastname`, optional `middlename`, `email` and/or `phone`, and `password`
-- `POST /api/auth/login` with email or phone plus password
-- `POST /api/auth/otp/request` and `POST /api/auth/otp/verify` for email OTP login
+First-party clients call `/api/v1`. Paystack can still post to `/api/webhooks/paystack`.
+
+- `POST /api/v1/auth/register` with `firstname`, `lastname`, optional `middlename`, `email` and/or `phone`, and `password`
+- `POST /api/v1/auth/login` with email or phone plus password
+- `POST /api/v1/auth/otp/request` and `POST /api/v1/auth/otp/verify` for email OTP login
 - Authenticated routes use `Authorization: Bearer <token>`
 
 OTP codes are 6 digits, hashed, expire in 10 minutes, and allow 5 attempts.
@@ -55,15 +57,15 @@ Bearer lookup uses the unique `token_hash`. `last_used_at` is written at most on
 
 Authenticated user routes include:
 
-- `GET /api/me`, `GET /api/wallet`
-- `GET /api/transactions` with `page`, `per_page`, `type`, `status`, `from`, `to`, `q`
-- `POST /api/funding`, `GET /api/funding/{id}`
-- `POST /api/transfers`
-- `GET|POST /api/bank-accounts`, `POST /api/withdrawals`
-- `GET|POST /api/kyc`
-- `GET /api/notifications` with the same page filters
+- `GET /api/v1/me`, `GET /api/v1/wallet`
+- `GET /api/v1/transactions` with `page`, `per_page`, `type`, `status`, `from`, `to`, `q`
+- `POST /api/v1/funding`, `GET /api/v1/funding/{id}`
+- `POST /api/v1/transfers`
+- `GET|POST /api/v1/bank-accounts`, `POST /api/v1/withdrawals`
+- `GET|POST /api/v1/kyc`
+- `GET /api/v1/notifications` with the same page filters
 
-Admin routes under `/api/admin` require an admin token:
+Admin routes under `/api/v1/admin` require an admin token:
 
 - users, transactions, KYC, audit logs, and reconciliation runs are paginated and filterable
 - reverse and retry a transaction
@@ -81,7 +83,7 @@ KYC uploads go through Laravel's filesystem API, matching the preonboarding back
 - Local / Docker: `FILESYSTEM_DISK=local`, files land in `storage/app/private/kyc`
 - Deploy: `FILESYSTEM_DISK=s3` plus `AWS_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_DEFAULT_REGION`
 
-Private files are never public. `GET /api/kyc/document?key=` returns a 5-minute signed URL from the active disk.
+Private files are never public. `GET /api/v1/kyc/document?key=` returns a 5-minute signed URL from the active disk.
 
 Compose bind-mounts `./storage` into `/app/storage` on the API, worker, and scheduler, so local KYC files survive container rebuilds. Keep `backend/storage/app/private` on disk; Git ignores the uploaded files and keeps the directory.
 
@@ -153,7 +155,7 @@ The logo is served from `public/logo.png`.
 
 ## Ledger
 
-User wallets are liability accounts. Funding credits the wallet and debits `paystack_clearing`. Transfers move value between user wallets. Withdrawals debit the wallet into `payout_clearing`. Failed payouts reverse the debit. See `docs/locking.md` and `docs/transaction-lifecycle.md`.
+User wallets are liability accounts. Funding credits the wallet and debits `paystack_clearing`. Transfers move value between user wallets. Withdrawals debit the wallet into `payout_clearing`. Failed payouts reverse the debit. Ledger writes lock accounts in UUID order, post balanced debit and credit rows, then refresh `cached_balance_kobo`.
 
 ## Docker
 

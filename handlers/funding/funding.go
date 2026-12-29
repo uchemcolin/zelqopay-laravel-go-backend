@@ -1,3 +1,4 @@
+// Funding handler starts a Paystack or mock checkout. Credit happens later from the signed webhook, not from this request.
 package funding
 
 import (

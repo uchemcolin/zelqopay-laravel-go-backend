@@ -1,3 +1,4 @@
+// Web serves the public JSON root and a 404 fallback. Health stays on /up.
 package routes
 
 import (
@@ -13,7 +14,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		return web.JSON(map[string]string{
 			"app":    "ZelqoPay",
 			"health": "/up",
-			"api":    "/api",
+			"api":    "/api/v1",
 		})
 	})
 

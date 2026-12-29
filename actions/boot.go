@@ -1,3 +1,4 @@
+// Boot ensures system ledger accounts exist before the API accepts traffic.
 package actions
 
 import "context"

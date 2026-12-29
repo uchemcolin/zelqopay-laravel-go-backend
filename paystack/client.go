@@ -1,3 +1,4 @@
+// Paystack client initializes checkout and verifies webhook HMAC-SHA512. Mock mode signs with the local secret.
 package paystack
 
 import (
@@ -28,7 +29,7 @@ type InitResult struct {
 func (c *Client) Initialize(ctx context.Context, email string, amountKobo int64, reference, callback string) (InitResult, error) {
 	if c.Mock {
 		return InitResult{
-			AuthorizationURL: strings.TrimRight(c.AppURL, "/") + "/api/mock/checkout/" + reference,
+			AuthorizationURL: strings.TrimRight(c.AppURL, "/") + "/api/v1/mock/checkout/" + reference,
 			Reference:        reference,
 			AccessCode:       "mock_" + reference,
 		}, nil
@@ -115,6 +116,8 @@ func (c *Client) Transfer(ctx context.Context, amount int64, recipient, referenc
 	return nil
 }
 
+// VerifySignature checks HMAC-SHA512 of the raw body. Paystack may send the
+// signature in x-paystack-signature or as a v1= value in Paystack-Signature.
 func (c *Client) VerifySignature(raw []byte, paystackSignature, legacySignature string) bool {
 	secret := c.Secret
 	if secret == "" {

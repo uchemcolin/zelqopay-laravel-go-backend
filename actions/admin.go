@@ -1,3 +1,4 @@
+// Admin reverse and retry write audit rows with before and after state.
 package actions
 
 import (

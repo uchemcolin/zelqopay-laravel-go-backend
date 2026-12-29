@@ -1,3 +1,4 @@
+// Auth actions hash passwords, create wallets, and issue API tokens. OTP codes are stored hashed, never in plaintext.
 package actions
 
 import (

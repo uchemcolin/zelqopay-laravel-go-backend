@@ -10,7 +10,7 @@ import (
 
 func TestNuxtOriginCanPreflightRegister(t *testing.T) {
 	client := tests.New(t)
-	request := httptest.NewRequest(http.MethodOptions, "/api/auth/register", nil)
+	request := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/register", nil)
 	request.Header.Set("Origin", "http://localhost:3001")
 	request.Header.Set("Access-Control-Request-Method", "POST")
 	request.Header.Set("Access-Control-Request-Headers", "content-type,authorization,idempotency-key,accept")
@@ -21,7 +21,7 @@ func TestNuxtOriginCanPreflightRegister(t *testing.T) {
 
 func TestUnknownBrowserOriginIsNotAllowed(t *testing.T) {
 	client := tests.New(t)
-	request := httptest.NewRequest(http.MethodOptions, "/api/auth/register", nil)
+	request := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/register", nil)
 	request.Header.Set("Origin", "http://evil.example")
 	request.Header.Set("Access-Control-Request-Method", "POST")
 	request.Header.Set("Access-Control-Request-Headers", "content-type")
@@ -32,7 +32,7 @@ func TestUnknownBrowserOriginIsNotAllowed(t *testing.T) {
 func TestFlutterRequestsWithoutOriginStillReachTheAPI(t *testing.T) {
 	client := tests.New(t)
 
-	client.GetJSON("/api/version").
+	client.GetJSON("/api/v1/version").
 		AssertOK().
 		AssertHeaderMissing("Access-Control-Allow-Origin")
 }

@@ -1,3 +1,4 @@
+// Settings reads transfer and withdrawal limits from the database with safe defaults.
 package actions
 
 import (

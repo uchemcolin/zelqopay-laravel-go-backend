@@ -1,3 +1,4 @@
+// Notification inbox is paginated. Delivery status can stay failed when mail is not configured.
 package notifications
 
 import (

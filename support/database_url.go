@@ -1,3 +1,4 @@
+// DATABASE_URL is rewritten so Laravel Go and Supabase SSL both work.
 package support
 
 import (

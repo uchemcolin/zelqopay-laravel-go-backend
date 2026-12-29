@@ -1,3 +1,4 @@
+// Withdrawal debits the wallet into payout clearing, then talks to Paystack. A provider failure writes a reversing credit.
 package actions
 
 import (

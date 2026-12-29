@@ -1,3 +1,4 @@
+// Transfer looks up an existing idempotency key before locking wallets, so a retry returns the original transaction.
 package actions
 
 import (

@@ -1,3 +1,4 @@
+// KYC handlers accept a private document upload and later return a short-lived signed download URL.
 package kyc
 
 import (

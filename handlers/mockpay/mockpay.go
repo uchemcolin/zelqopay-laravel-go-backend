@@ -1,3 +1,4 @@
+// Mock checkout stands in for Paystack when PAYSTACK_SECRET_KEY is empty. Pay posts a signed charge.success into the same webhook ingest path.
 package mockpay
 
 import (
@@ -27,7 +28,7 @@ func Checkout(r *web.Request) *web.Response {
 <style>body{font-family:sans-serif;background:#05070A;color:#F4F7F5;display:flex;min-height:100vh;align-items:center;justify-content:center}
 .card{background:#081834;padding:32px;border-radius:20px;width:360px}button{background:#04AC4C;color:white;border:0;padding:12px 18px;border-radius:12px;width:100%%;font-size:16px}</style>
 </head><body><div class="card"><h1>Mock Paystack</h1><p>Amount: ₦%.2f</p><p>Reference: %s</p>
-<form method="post" action="/api/mock/checkout/%s/pay"><button type="submit">Pay now</button></form></div></body></html>`,
+<form method="post" action="/api/v1/mock/checkout/%s/pay"><button type="submit">Pay now</button></form></div></body></html>`,
 		float64(tx.AmountKobo)/100, tx.Reference, ref)
 
 	return web.HTML(html)

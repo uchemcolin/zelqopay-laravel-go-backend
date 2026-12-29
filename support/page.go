@@ -1,3 +1,4 @@
+// Page size defaults to 15 and is capped at 50 so list endpoints cannot dump the whole table.
 package support
 
 import "strconv"

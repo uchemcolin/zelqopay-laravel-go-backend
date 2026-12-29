@@ -1,3 +1,4 @@
+// KYC stores the file on the private disk and records a pending submission for admin review.
 package actions
 
 import (

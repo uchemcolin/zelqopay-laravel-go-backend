@@ -1,3 +1,4 @@
+// Channels is unused for the wallet. Broadcast auth is not part of the NGN ledger API.
 package routes
 
 import (

@@ -1,3 +1,4 @@
+// Reconciliation matches settlement lines with one WHERE IN instead of one query per line.
 package actions
 
 import (

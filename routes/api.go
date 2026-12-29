@@ -22,7 +22,16 @@ import (
 	"app/support"
 )
 
+// API registers JSON routes under Laravel Go's /api prefix.
+// First-party clients call /api/v1. /api stays mounted during rollout so the
+// live Nuxt Worker can keep working until it is rebuilt. Paystack still posts
+// to /api/webhooks/paystack, so that path remains after the client cutover.
 func API(route *routing.Router, cfg *config.Config) {
+	registerClientRoutes(route)
+	registerClientRoutes(route.Prefix("/v1"))
+}
+
+func registerClientRoutes(route *routing.Router) {
 	route.Get("/version", version)
 
 	authLimit := middleware.ThrottlePerMinute(support.RateLimitPerMinute("AUTH_RATE_LIMIT_PER_MINUTE", 10)).WithBucket("auth")
@@ -71,5 +80,5 @@ func API(route *routing.Router, cfg *config.Config) {
 }
 
 func version(*web.Request) *web.Response {
-	return web.JSON(map[string]string{"laravel": laravel.Version, "app": "ZelqoPay"})
+	return web.JSON(map[string]string{"laravel": laravel.Version, "app": "ZelqoPay", "api": "v1"})
 }

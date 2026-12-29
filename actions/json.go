@@ -1,3 +1,4 @@
+// JSON helpers keep handler responses consistent.
 package actions
 
 import "encoding/json"

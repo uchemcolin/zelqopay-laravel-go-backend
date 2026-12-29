@@ -1,3 +1,4 @@
+// Rate limits come from env. LOAD_TEST=true raises them so local k6 measures the wallet, not 429s.
 package support
 
 import (

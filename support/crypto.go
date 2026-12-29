@@ -1,3 +1,4 @@
+// OTP and token helpers hash secrets before they touch the database.
 package support
 
 import (

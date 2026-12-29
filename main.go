@@ -1,3 +1,4 @@
+// Process entrypoint. NormalizeDatabaseEnv runs before Laravel so Supabase URLs boot.
 package main
 
 import (

@@ -1,3 +1,4 @@
+// Bearer lookup hashes the presented token and loads the user. last_used_at is written at most every five minutes.
 package apitokens
 
 import (

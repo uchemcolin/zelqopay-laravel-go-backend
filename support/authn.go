@@ -1,3 +1,4 @@
+// RequireAdmin rejects a valid user token with 403. Hiding the Nuxt admin UI is not access control.
 package support
 
 import (

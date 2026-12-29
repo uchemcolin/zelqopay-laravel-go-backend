@@ -1,3 +1,4 @@
+// Funding creates a pending transaction and checkout URL. CreditFunding is idempotent on provider event id.
 package actions
 
 import (

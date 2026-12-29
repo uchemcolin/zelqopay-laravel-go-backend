@@ -1,3 +1,4 @@
+// Transfer handler requires Idempotency-Key so a retried send cannot debit twice.
 package transfers
 
 import (

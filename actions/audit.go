@@ -1,3 +1,4 @@
+// Audit rows record actor, action, target, and before/after JSON for sensitive admin work.
 package actions
 
 import (

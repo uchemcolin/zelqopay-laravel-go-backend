@@ -1,3 +1,4 @@
+// Bootstrap wires routes, CORS on api/*, Redis-backed throttles, jobs, and the scheduler.
 package bootstrap
 
 import (

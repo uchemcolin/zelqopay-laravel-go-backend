@@ -1,3 +1,4 @@
+// CORS origins come from CORS_ALLOWED_ORIGINS. Native Flutter calls send no Origin header.
 package support
 
 import (

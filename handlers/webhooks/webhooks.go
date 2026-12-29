@@ -1,3 +1,4 @@
+// Paystack webhook reads the raw body first so HMAC is checked against the exact bytes Paystack signed.
 package webhooks
 
 import (
