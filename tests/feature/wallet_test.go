@@ -1,3 +1,4 @@
+// Wallet feature tests prove auth gates, kobo transfers, idempotency, webhooks, KYC withdrawal, and OTP login.
 package feature_test
 
 import (
@@ -32,17 +33,20 @@ type historyResponse struct {
 	Data []models.Transaction `json:"data"`
 }
 
+// TestUnauthenticatedWalletIsRejected proves wallet reads require a bearer token.
 func TestUnauthenticatedWalletIsRejected(t *testing.T) {
 	client := tests.New(t)
 	client.GetJSON("/api/v1/wallet").AssertUnauthorized()
 }
 
+// TestNonAdminCannotOpenAdminRoutes proves a normal user token is forbidden on admin routes.
 func TestNonAdminCannotOpenAdminRoutes(t *testing.T) {
 	client := tests.New(t)
 	token := registerUser(t, client, "user@example.test", "08011111111")
 	client.WithToken(token).GetJSON("/api/v1/admin/transactions").AssertForbidden()
 }
 
+// TestRegisterLoginAndTransfer proves a funded sender can transfer kobo, a repeated idempotency key does not debit twice, and the ledger stays balanced.
 func TestRegisterLoginAndTransfer(t *testing.T) {
 	client := tests.New(t)
 	sender := registerUser(t, client, "sender@example.test", "08022222222")
@@ -67,6 +71,7 @@ func TestRegisterLoginAndTransfer(t *testing.T) {
 	}
 }
 
+// TestConcurrentTransfersCannotOverdraw proves UUID lock order and ledger balances keep concurrent kobo transfers from overdrawing.
 func TestConcurrentTransfersCannotOverdraw(t *testing.T) {
 	client := tests.New(t)
 	senderToken := registerUser(t, client, "lock@example.test", "08044444444")
@@ -115,6 +120,7 @@ func TestConcurrentTransfersCannotOverdraw(t *testing.T) {
 	}
 }
 
+// TestWebhookReplayCreditsOnce proves a repeated signed charge.success webhook credits the wallet only once.
 func TestWebhookReplayCreditsOnce(t *testing.T) {
 	client := tests.New(t)
 	token := registerUser(t, client, "fund@example.test", "08066666666")
@@ -131,6 +137,7 @@ func TestWebhookReplayCreditsOnce(t *testing.T) {
 	client.WithToken(token).GetJSON("/api/v1/wallet").AssertOK().AssertJSONPath("balance_kobo", 25_000)
 }
 
+// TestBadWebhookSignatureIsRejected proves an unsigned or wrongly signed webhook is unauthorized.
 func TestBadWebhookSignatureIsRejected(t *testing.T) {
 	client := tests.New(t)
 	client.WithHeader("x-paystack-signature", "nope").PostJSON("/api/v1/webhooks/paystack", map[string]any{
@@ -139,6 +146,7 @@ func TestBadWebhookSignatureIsRejected(t *testing.T) {
 	}).AssertUnauthorized()
 }
 
+// TestAuthBurstReturnsTooManyRequests proves login bursts hit the auth rate limit.
 func TestAuthBurstReturnsTooManyRequests(t *testing.T) {
 	client := tests.New(t)
 	for i := 0; i < 15; i++ {
@@ -151,6 +159,7 @@ func TestAuthBurstReturnsTooManyRequests(t *testing.T) {
 	t.Fatal("expected 429 after burst")
 }
 
+// TestAdminReverseWritesAudit proves an admin reversal writes a transaction.reversed audit row.
 func TestAdminReverseWritesAudit(t *testing.T) {
 	client := tests.New(t)
 	client.Seed()
@@ -169,6 +178,7 @@ func TestAdminReverseWritesAudit(t *testing.T) {
 	client.AssertDatabaseHas("audit_logs", db.Values{"action": "transaction.reversed"})
 }
 
+// TestWithdrawalFailureReversesDebit proves a failed payout credits the kobo debit back to the wallet.
 func TestWithdrawalFailureReversesDebit(t *testing.T) {
 	client := tests.New(t)
 	token := registerUser(t, client, "cashout@example.test", "08077777777")
@@ -241,6 +251,7 @@ func fundWallet(t *testing.T, client *laraveltest.Client, token string, amount i
 	}
 }
 
+// TestRegisterRejectsInvalidPhone proves short numbers and international numbers without + are rejected.
 func TestRegisterRejectsInvalidPhone(t *testing.T) {
 	client := tests.New(t)
 	client.PostJSON("/api/v1/auth/register", map[string]any{
@@ -260,6 +271,7 @@ func TestRegisterRejectsInvalidPhone(t *testing.T) {
 	}).AssertUnprocessable()
 }
 
+// TestRegisterAcceptsInternationalAndNigerianPhones proves E.164 and Nigerian local numbers register, and local login works.
 func TestRegisterAcceptsInternationalAndNigerianPhones(t *testing.T) {
 	client := tests.New(t)
 	intl := client.PostJSON("/api/v1/auth/register", map[string]any{
@@ -291,6 +303,7 @@ func TestRegisterAcceptsInternationalAndNigerianPhones(t *testing.T) {
 	}).AssertOK()
 }
 
+// TestOTPLoginIssuesToken proves a debug OTP request can be verified and issues a token. The stored challenge is hashed.
 func TestOTPLoginIssuesToken(t *testing.T) {
 	client := tests.New(t)
 	_ = registerUser(t, client, "otp@example.test", "08088888888")

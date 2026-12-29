@@ -11,6 +11,7 @@ import (
 	"app/models"
 )
 
+// Setting keys. Money limits are stored in kobo. Funding TTL is seconds.
 const (
 	SettingUnverifiedFundingLimit = "unverified_funding_limit_kobo"
 	SettingTransferMax            = "transfer_max_kobo"
@@ -18,6 +19,7 @@ const (
 	SettingFundingTTL             = "funding_ttl_seconds"
 )
 
+// SettingInt reads an integer setting, or returns fallback when the row or value is missing.
 func SettingInt(ctx context.Context, key string, fallback int64) int64 {
 	setting, err := model.Query[models.AppSetting]().WhereEq("key", key).First(ctx)
 	if err != nil {
@@ -37,6 +39,7 @@ func SettingInt(ctx context.Context, key string, fallback int64) int64 {
 	return fallback
 }
 
+// EnsureSettings inserts default kobo limits and funding TTL when they are missing.
 func EnsureSettings(ctx context.Context) error {
 	defaults := map[string]int64{
 		SettingUnverifiedFundingLimit: 5_000_000,

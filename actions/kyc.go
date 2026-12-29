@@ -14,6 +14,7 @@ import (
 	"app/support"
 )
 
+// SubmitKYC records a pending identity submission and moves the user to KYCPending.
 func SubmitKYC(ctx context.Context, user models.User, documentType, frontKey string, backKey, selfieKey *string) (*models.KYCSubmission, error) {
 	if user.KYCStatus == models.KYCPending {
 		return nil, support.Conflict("a KYC submission is already pending")
@@ -54,6 +55,7 @@ func SubmitKYC(ctx context.Context, user models.User, documentType, frontKey str
 	return &submission, nil
 }
 
+// ReviewKYC lets an admin approve or reject a pending submission and updates the user's KYC status.
 func ReviewKYC(ctx context.Context, admin models.User, submissionID uuid.UUID, approve bool, reason string) (*models.KYCSubmission, error) {
 	submission, err := model.Find[models.KYCSubmission](ctx, submissionID)
 	if err != nil {

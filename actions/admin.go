@@ -14,6 +14,7 @@ import (
 	"app/support"
 )
 
+// ReverseTransaction posts opposite ledger entries for an original transaction and marks it reversed.
 func ReverseTransaction(ctx context.Context, admin models.User, id uuid.UUID, reason string) (*models.Transaction, error) {
 	if reason == "" {
 		return nil, support.Unprocessable("a reversal reason is required")
@@ -44,6 +45,7 @@ func ReverseTransaction(ctx context.Context, admin models.User, id uuid.UUID, re
 		for _, entry := range entries {
 			ids = append(ids, entry.LedgerAccountID)
 		}
+		// UUID lock order on every account touched by the original entries.
 		if err := LockAccounts(ctx, ids...); err != nil {
 			return err
 		}
@@ -104,6 +106,7 @@ func ReverseTransaction(ctx context.Context, admin models.User, id uuid.UUID, re
 	return &reversal, nil
 }
 
+// RetryTransaction re-credits a stuck funding row or queues a withdrawal retry.
 func RetryTransaction(ctx context.Context, admin models.User, id uuid.UUID) (*models.Transaction, error) {
 	tx, err := model.Find[models.Transaction](ctx, id)
 	if err != nil {

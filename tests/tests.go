@@ -1,3 +1,4 @@
+// Tests boot a Laravel test client with a rewritten DATABASE_URL and a refreshed schema.
 package tests
 
 import (
@@ -10,6 +11,7 @@ import (
 	"app/support"
 )
 
+// New returns a test client. TEST_DATABASE_URL or DATABASE_URL is rewritten for Supabase SSL when needed.
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	support.NormalizeDatabaseEnv()
 	env := map[string]string{

@@ -12,26 +12,32 @@ import (
 	"app/services"
 )
 
+// DeliverNotificationJob sends one queued notification email.
 type DeliverNotificationJob struct {
 	NotificationID uuid.UUID
 }
 
+// Handle delivers the notification. Mail failure is recorded on the row and does not undo money.
 func (j DeliverNotificationJob) Handle(ctx context.Context) error {
 	return Deliver(ctx, j.NotificationID)
 }
 
+// ProcessProviderEventJob applies one stored Paystack webhook.
 type ProcessProviderEventJob struct {
 	EventID uuid.UUID
 }
 
+// Handle processes the provider event if it has not already been applied.
 func (j ProcessProviderEventJob) Handle(ctx context.Context) error {
 	return ProcessProviderEvent(ctx, j.EventID)
 }
 
+// RetryWithdrawalJob retries a pending or failed payout.
 type RetryWithdrawalJob struct {
 	TransactionID uuid.UUID
 }
 
+// Handle retries the Paystack transfer. A provider failure reverses the debit.
 func (j RetryWithdrawalJob) Handle(ctx context.Context) error {
 	tx, err := model.Find[models.Transaction](ctx, j.TransactionID)
 	if err != nil {
@@ -59,14 +65,18 @@ func (j RetryWithdrawalJob) Handle(ctx context.Context) error {
 	return nil
 }
 
+// ExpireFundingJob marks pending funding rows whose checkout window has passed.
 type ExpireFundingJob struct{}
 
+// Handle expires pending funding transactions.
 func (j ExpireFundingJob) Handle(ctx context.Context) error {
 	return ExpirePendingFunding(ctx)
 }
 
+// RunReconciliationJob runs the daily settlement match.
 type RunReconciliationJob struct{}
 
+// Handle runs reconciliation with trigger "schedule".
 func (j RunReconciliationJob) Handle(ctx context.Context) error {
 	_, err := RunReconciliation(ctx, "schedule", nil, nil)
 	return err

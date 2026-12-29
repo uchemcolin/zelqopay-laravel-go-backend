@@ -1,3 +1,17 @@
+// Package routes registers HTTP and broadcast routes for the application.
+//
+// Flow: API mounts JSON endpoints under Laravel Go's /api prefix.
+// First-party clients call /api/v1. Paystack still posts to
+// /api/webhooks/paystack, so that unversioned webhook path stays mounted
+// alongside /api/v1/webhooks/paystack. Auth, money, and read routes use
+// separate throttle buckets. Admin routes require a bearer token and
+// RequireAdmin.
+//
+// Constraints: webhook and mock checkout routes are unauthenticated.
+// Protected reads and writes resolve the user from the bearer token.
+//
+// Failure cases: missing tokens return 401; a valid non-admin token on
+// /api/v1/admin returns 403; throttle exhaustion returns 429.
 package routes
 
 import (
@@ -25,7 +39,10 @@ import (
 // API registers JSON routes under Laravel Go's /api prefix.
 // First-party clients call /api/v1. Paystack still posts to
 // /api/webhooks/paystack, so that unversioned webhook path stays mounted.
+// The versioned webhook at /api/v1/webhooks/paystack is registered with
+// the rest of the client routes.
 func API(route *routing.Router, cfg *config.Config) {
+	// Keep the unversioned Paystack callback. Live dashboards still target it.
 	route.Post("/webhooks/paystack", webhooks.Paystack)
 	registerClientRoutes(route.Prefix("/v1"))
 }
@@ -42,6 +59,7 @@ func registerClientRoutes(route *routing.Router) {
 	route.Post("/auth/otp/request", authhandlers.RequestOTP).Middleware(authLimit)
 	route.Post("/auth/otp/verify", authhandlers.VerifyOTP).Middleware(authLimit)
 
+	// Versioned webhook alias. Signature check is the only auth on this path.
 	route.Post("/webhooks/paystack", webhooks.Paystack)
 	route.Get("/mock/checkout/{reference}", mockpay.Checkout)
 	route.Post("/mock/checkout/{reference}/pay", mockpay.Pay)
@@ -63,6 +81,8 @@ func registerClientRoutes(route *routing.Router) {
 	money.Post("/bank-accounts", withdrawals.StoreBank)
 	money.Post("/kyc", kyc.Store)
 
+	// RequireAdmin returns 403 for a valid non-admin token. A missing token
+	// is still 401 from auth.Via before this middleware runs.
 	adminRoutes := route.Prefix("/admin").Middleware(auth.Via(apitokens.User), web.MiddlewareFunc(support.RequireAdmin), readLimit)
 	adminRoutes.Get("/users", admin.Users)
 	adminRoutes.Get("/transactions", admin.Transactions)

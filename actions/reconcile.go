@@ -14,12 +14,14 @@ import (
 	"app/models"
 )
 
+// SettlementInput is one provider settlement line, with amount in kobo.
 type SettlementInput struct {
 	ProviderReference string
 	AmountKobo        int64
 	Status            string
 }
 
+// IngestSettlement stores a daily provider report. A duplicate provider/date/source returns the existing report.
 func IngestSettlement(ctx context.Context, reportDate time.Time, source string, lines []SettlementInput) (*models.SettlementReport, error) {
 	report := models.SettlementReport{
 		Provider:   "paystack",
@@ -53,6 +55,7 @@ func IngestSettlement(ctx context.Context, reportDate time.Time, source string, 
 	return &report, nil
 }
 
+// RunReconciliation matches settlement lines to transactions and checks the global ledger balance.
 func RunReconciliation(ctx context.Context, trigger string, actor *uuid.UUID, reportID *uuid.UUID) (*models.ReconciliationRun, error) {
 	if err := Boot(ctx); err != nil {
 		return nil, err
@@ -100,6 +103,7 @@ func RunReconciliation(ctx context.Context, trigger string, actor *uuid.UUID, re
 
 		byRef := map[string]models.Transaction{}
 		if len(refs) > 0 {
+			// One WHERE IN for every provider reference on the report.
 			matchedTxs, err := model.Query[models.Transaction]().WhereIn("provider_reference", refs).Get(ctx)
 			if err != nil {
 				return nil, err
@@ -120,6 +124,7 @@ func RunReconciliation(ctx context.Context, trigger string, actor *uuid.UUID, re
 				discrepancies++
 				continue
 			}
+			// Amounts compared in kobo.
 			if tx.AmountKobo != line.AmountKobo {
 				if err := addDiscrepancy(ctx, run.ID, "amount_mismatch", &tx.ID, &line.ProviderReference, &tx.AmountKobo, &line.AmountKobo, nil); err != nil {
 					return nil, err

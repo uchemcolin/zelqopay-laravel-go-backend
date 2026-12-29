@@ -1,3 +1,4 @@
+// KYC submissions and bank accounts. Document keys and account numbers stay out of JSON.
 package models
 
 import (
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/model"
 )
 
+// KYCSubmission is one identity review. Document storage keys are hidden from API JSON.
 type KYCSubmission struct {
 	model.Model
 
@@ -26,8 +28,10 @@ type KYCSubmission struct {
 	UpdatedAt        time.Time  `json:"updated_at"`
 }
 
+// TableName maps KYCSubmission to kyc_submissions.
 func (KYCSubmission) TableName() string { return "kyc_submissions" }
 
+// BankAccount is a payout destination. The full account number is encrypted at rest.
 type BankAccount struct {
 	model.Model
 

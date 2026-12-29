@@ -1,3 +1,4 @@
+// Ops models cover provider events, notifications, audit, settlement, reconciliation, and settings.
 package models
 
 import (
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/model"
 )
 
+// ProviderEvent is one inbound webhook. Provider plus EventID is unique so replays are ignored.
 type ProviderEvent struct {
 	model.Model
 
@@ -24,8 +26,10 @@ type ProviderEvent struct {
 	CreatedAt       time.Time               `json:"created_at"`
 }
 
+// TableName maps ProviderEvent to payment_provider_events.
 func (ProviderEvent) TableName() string { return "payment_provider_events" }
 
+// Notification is an in-app row plus queued mail. IdempotencyKey is unique.
 type Notification struct {
 	model.Model
 
@@ -41,6 +45,7 @@ type Notification struct {
 	UpdatedAt      time.Time               `json:"updated_at"`
 }
 
+// AuditLog records who did what, with before and after JSON.
 type AuditLog struct {
 	model.Model
 
@@ -57,6 +62,7 @@ type AuditLog struct {
 	CreatedAt     time.Time               `json:"created_at"`
 }
 
+// SettlementReport is one ingested provider file. Provider, date, and source are unique.
 type SettlementReport struct {
 	model.Model
 
@@ -68,6 +74,7 @@ type SettlementReport struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+// SettlementLine is one provider settlement row. AmountKobo is integer kobo.
 type SettlementLine struct {
 	model.Model
 
@@ -80,6 +87,7 @@ type SettlementLine struct {
 	CreatedAt         time.Time  `json:"created_at"`
 }
 
+// ReconciliationRun is one match of settlement lines against internal transactions.
 type ReconciliationRun struct {
 	model.Model
 
@@ -95,6 +103,7 @@ type ReconciliationRun struct {
 	FinishedAt        *time.Time              `json:"finished_at"`
 }
 
+// ReconciliationDiscrepancy is one unmatched or mismatched settlement finding.
 type ReconciliationDiscrepancy struct {
 	model.Model
 
@@ -109,6 +118,7 @@ type ReconciliationDiscrepancy struct {
 	CreatedAt         time.Time               `json:"created_at"`
 }
 
+// AppSetting is a keyed JSON setting. Money limits live here in kobo.
 type AppSetting struct {
 	model.Model
 

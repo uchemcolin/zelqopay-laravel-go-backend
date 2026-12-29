@@ -12,15 +12,18 @@ var (
 	phoneNoise    = regexp.MustCompile(`[\s\-().]`)
 )
 
+// CompactPhone strips spaces and punctuation from a phone string.
 func CompactPhone(raw string) string {
 	return phoneNoise.ReplaceAllString(strings.TrimSpace(raw), "")
 }
 
+// ValidPhone reports whether raw is E.164 or a Nigerian local mobile number.
 func ValidPhone(raw string) bool {
 	phone := CompactPhone(raw)
 	return intlPhone.MatchString(phone) || nigerianLocal.MatchString(phone)
 }
 
+// NormalizePhone stores Nigerian local numbers as +234 E.164. Empty input stays empty.
 func NormalizePhone(raw string) (string, error) {
 	phone := CompactPhone(raw)
 	if phone == "" {
@@ -35,6 +38,7 @@ func NormalizePhone(raw string) (string, error) {
 	return "", Unprocessable("phone must be an international number starting with + or a Nigerian number without +")
 }
 
+// PhoneLookupValues returns the compact form plus E.164 and local variants for login lookup.
 func PhoneLookupValues(raw string) []string {
 	phone := CompactPhone(raw)
 	if phone == "" {

@@ -18,6 +18,8 @@ import (
 	"app/models"
 )
 
+// Notify inserts an idempotent in-app notification and queues delivery.
+// A duplicate idempotency key is treated as already sent.
 func Notify(ctx context.Context, userID uuid.UUID, typ, idempotency string, payload map[string]any) error {
 	note := models.Notification{
 		UserID:         userID,
@@ -36,6 +38,8 @@ func Notify(ctx context.Context, userID uuid.UUID, typ, idempotency string, payl
 	return err
 }
 
+// Deliver sends the notification email. Callers ignore the error so mail failure
+// cannot roll back a committed money movement.
 func Deliver(ctx context.Context, id uuid.UUID) error {
 	note, err := model.Find[models.Notification](ctx, id)
 	if err != nil {
@@ -129,6 +133,7 @@ func noticeFor(user models.User, note models.Notification) mails.Notice {
 }
 
 func formatKobo(value any) string {
+	// Display converts kobo to naira. Stored amounts stay integer kobo.
 	switch amount := value.(type) {
 	case float64:
 		return fmt.Sprintf("₦%.2f", amount/100)

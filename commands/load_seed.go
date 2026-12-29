@@ -1,3 +1,4 @@
+// LoadSeed creates verified load-test users and funds their wallets in kobo.
 package commands
 
 import (
@@ -15,21 +16,27 @@ import (
 	"app/support"
 )
 
+// LoadSeed ensures N verified users exist and each wallet has an opening credit.
 type LoadSeed struct {
 	users  int
 	amount int64
 }
 
+// Name returns the console command name.
 func (*LoadSeed) Name() string { return "load:seed" }
+
+// Description returns the console command help text.
 func (*LoadSeed) Description() string {
 	return "Create verified load-test users with funded wallets"
 }
 
+// Flags registers --users and --amount. Amount is kobo.
 func (c *LoadSeed) Flags(flags *flag.FlagSet) {
 	flags.IntVar(&c.users, "users", 2000, "Number of load-test users to ensure")
 	flags.Int64Var(&c.amount, "amount", 100_000_00, "Opening wallet credit in kobo")
 }
 
+// Run boots ledger accounts, then creates or reuses load-test users and funds them.
 func (c *LoadSeed) Run(ctx context.Context, console *console.Console) error {
 	if err := actions.Boot(ctx); err != nil {
 		return err
@@ -96,6 +103,7 @@ func ensureLoadUser(ctx context.Context, email, phone, hashed string) (models.Us
 }
 
 func fundLoadUser(ctx context.Context, user models.User, amount int64, key string) error {
+	// Idempotency replay: a repeated load-seed key reuses the original funding row.
 	if existing, err := model.Query[models.Transaction]().WhereEq("idempotency_key", key).First(ctx); err == nil {
 		if existing.Status == models.StatusSuccess {
 			return nil

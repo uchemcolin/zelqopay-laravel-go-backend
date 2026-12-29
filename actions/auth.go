@@ -18,11 +18,13 @@ import (
 	"app/support"
 )
 
+// AuthResult is the token and user returned after register, password login, or OTP verify.
 type AuthResult struct {
 	Token string      `json:"token"`
 	User  models.User `json:"user"`
 }
 
+// Register creates a user, hashes the password, opens a wallet, and issues an API token.
 func Register(ctx context.Context, firstname, middlename, lastname, email, phone, password string) (*AuthResult, error) {
 	if err := Boot(ctx); err != nil {
 		return nil, err
@@ -44,6 +46,7 @@ func Register(ctx context.Context, firstname, middlename, lastname, email, phone
 		return nil, err
 	}
 
+	// Passwords are stored hashed. The plaintext never goes to the database.
 	hashed, err := hash.Make(ctx, password)
 	if err != nil {
 		return nil, err
@@ -84,12 +87,14 @@ func Register(ctx context.Context, firstname, middlename, lastname, email, phone
 	}
 
 	if user.Email != nil {
+		// Mail failure must not roll back registration: the user and wallet already committed.
 		queueMail(ctx, *user.Email, mails.Welcome{User: user})
 	}
 
 	return issueToken(ctx, user, "register")
 }
 
+// LoginPassword checks email or phone plus password and issues an API token.
 func LoginPassword(ctx context.Context, login, password, device string) (*AuthResult, error) {
 	user, err := findUserByLogin(ctx, login)
 	if err != nil || user.Status != models.StatusActive || !hash.Check(password, user.Password) {
@@ -98,6 +103,8 @@ func LoginPassword(ctx context.Context, login, password, device string) (*AuthRe
 	return issueToken(ctx, user, device)
 }
 
+// RequestOTP creates a hashed login challenge. The response does not reveal whether the email exists,
+// except when debug is on and a matching user was found.
 func RequestOTP(ctx context.Context, email, ip string, debug bool) (map[string]any, error) {
 	email = strings.TrimSpace(strings.ToLower(email))
 	code, err := support.RandomOTP()
@@ -109,7 +116,7 @@ func RequestOTP(ctx context.Context, email, ip string, debug bool) (map[string]a
 	challenge := models.EmailOTPChallenge{
 		Email:       email,
 		Purpose:     models.OTPLogin,
-		CodeHash:    support.SHA256Hex(code),
+		CodeHash:    support.SHA256Hex(code), // hashed OTP; plaintext is only mailed
 		ExpiresAt:   date.Now(ctx).Add(10 * time.Minute),
 		MaxAttempts: 5,
 	}
@@ -131,6 +138,7 @@ func RequestOTP(ctx context.Context, email, ip string, debug bool) (map[string]a
 	return payload, nil
 }
 
+// VerifyOTP checks the hashed code, consumes the challenge, and issues an API token.
 func VerifyOTP(ctx context.Context, email, code, device string) (*AuthResult, error) {
 	email = strings.TrimSpace(strings.ToLower(email))
 	challenge, err := model.Query[models.EmailOTPChallenge]().
@@ -149,6 +157,7 @@ func VerifyOTP(ctx context.Context, email, code, device string) (*AuthResult, er
 	}
 
 	challenge.AttemptCount++
+	// Compare hashes. The stored challenge never holds the plaintext OTP.
 	if support.SHA256Hex(code) != challenge.CodeHash {
 		_ = model.Save(ctx, &challenge)
 		return nil, support.Unauthorized("invalid or expired code")
@@ -205,7 +214,7 @@ func issueToken(ctx context.Context, user models.User, device string) (*AuthResu
 	}
 	token := models.APIToken{
 		UserID:    user.ID,
-		TokenHash: support.SHA256Hex(raw),
+		TokenHash: support.SHA256Hex(raw), // hashed token; the raw value is returned once
 		Name:      device,
 	}
 	if err := model.Create(ctx, &token); err != nil {
@@ -215,10 +224,12 @@ func issueToken(ctx context.Context, user models.User, device string) (*AuthResu
 	return &AuthResult{Token: raw, User: user}, nil
 }
 
+// UserFromBearer looks up a hashed API token and returns the active user, or nil.
 func UserFromBearer(ctx context.Context, raw string) (*models.User, error) {
 	if raw == "" {
 		return nil, nil
 	}
+	// Lookup uses the hash. The raw bearer token is never stored.
 	token, err := model.Query[models.APIToken]().
 		WhereEq("token_hash", support.SHA256Hex(raw)).
 		WhereNull("revoked_at").

@@ -1,3 +1,4 @@
+// createZelqoTables creates wallet, ledger, KYC, payout, webhook, and ops tables with money and auth constraints.
 package migrations
 
 import (
@@ -7,6 +8,7 @@ import (
 )
 
 func createZelqoTables(ctx context.Context) error {
+	// api_tokens stores hashed bearer tokens. Unique token_hash so a stolen dump cannot replay the raw token.
 	if err := schema.Create(ctx, "api_tokens", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("user_id").Constrained().CascadeOnDelete()
@@ -20,6 +22,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// email_otp_challenges stores hashed OTP codes. Index on email+purpose for the latest unused challenge.
 	if err := schema.Create(ctx, "email_otp_challenges", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("user_id").Nullable().Constrained().NullOnDelete()
@@ -37,6 +40,8 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// ledger_accounts is the money source of truth. Unique code, unique user_id for one wallet account.
+	// cached_balance_kobo is rebuilt from ledger entries after each post.
 	if err := schema.Create(ctx, "ledger_accounts", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.String("code").Unique()
@@ -52,6 +57,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// wallets binds one user to one ledger account.
 	if err := schema.Create(ctx, "wallets", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("user_id").Unique().Constrained().CascadeOnDelete()
@@ -62,6 +68,9 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// transactions records money movement in kobo.
+	// Unique (initiator_user_id, type, idempotency_key) makes retries replay instead of posting twice.
+	// Unique provider_reference matches webhooks and settlement lines.
 	if err := schema.Create(ctx, "transactions", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.String("type")
@@ -87,6 +96,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// ledger_entries are immutable debit/credit lines in kobo. RestrictOnDelete keeps history if an account is referenced.
 	if err := schema.Create(ctx, "ledger_entries", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("transaction_id").Constrained().CascadeOnDelete()
@@ -101,6 +111,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// kyc_submissions stores identity review rows. Document keys point at private disk files.
 	if err := schema.Create(ctx, "kyc_submissions", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("user_id").Constrained().CascadeOnDelete()
@@ -117,6 +128,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// bank_accounts stores encrypted account numbers. last4 is safe to show in the UI.
 	if err := schema.Create(ctx, "bank_accounts", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("user_id").Constrained().CascadeOnDelete()
@@ -131,6 +143,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// payment_provider_events stores webhooks. Unique (provider, event_id) so a replay is ignored.
 	if err := schema.Create(ctx, "payment_provider_events", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.String("provider")
@@ -147,6 +160,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// notifications are in-app rows. Unique idempotency_key so a retried money action does not mail twice.
 	if err := schema.Create(ctx, "notifications", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("user_id").Constrained().CascadeOnDelete()
@@ -161,6 +175,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// audit_logs records actor, action, and before/after JSON. Indexes support target and correlation lookup.
 	if err := schema.Create(ctx, "audit_logs", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.String("actor_type")
@@ -180,6 +195,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// settlement_reports is one ingested provider file. Unique provider+date+source for idempotent ingest.
 	if err := schema.Create(ctx, "settlement_reports", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.String("provider")
@@ -192,6 +208,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// settlement_lines are provider rows in kobo, matched by provider_reference.
 	if err := schema.Create(ctx, "settlement_lines", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("report_id").References("settlement_reports").CascadeOnDelete()
@@ -204,6 +221,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// reconciliation_runs records one match pass and its matched/discrepancy counts.
 	if err := schema.Create(ctx, "reconciliation_runs", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.String("trigger")
@@ -219,6 +237,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// reconciliation_discrepancies stores unmatched or mismatched kobo amounts for a run.
 	if err := schema.Create(ctx, "reconciliation_discrepancies", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.ForeignUUID("run_id").References("reconciliation_runs").CascadeOnDelete()
@@ -233,6 +252,7 @@ func createZelqoTables(ctx context.Context) error {
 		return err
 	}
 
+	// app_settings holds keyed JSON. Money limits are stored in kobo.
 	return schema.Create(ctx, "app_settings", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
 		table.String("key").Unique()

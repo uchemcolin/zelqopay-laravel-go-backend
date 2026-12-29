@@ -1,3 +1,4 @@
+// Transaction rows record funding, transfer, withdrawal, and reversal. AmountKobo is integer kobo.
 package models
 
 import (
@@ -9,8 +10,10 @@ import (
 	"go.laravel.com/model"
 )
 
+// TxType is the kind of money movement.
 type TxType string
 
+// Transaction type values.
 const (
 	TxFunding    TxType = "funding"
 	TxTransfer   TxType = "transfer"
@@ -18,8 +21,11 @@ const (
 	TxReversal   TxType = "reversal"
 )
 
+// TxStatus is the lifecycle of a transaction.
 type TxStatus string
 
+// Transaction status values. Funding uses initiated/pending/success/failed/expired.
+// Transfers complete immediately. Withdrawals stay pending until the provider settles.
 const (
 	StatusInitiated TxStatus = "initiated"
 	StatusPending   TxStatus = "pending"
@@ -30,6 +36,7 @@ const (
 	StatusReversed  TxStatus = "reversed"
 )
 
+// Transaction is one money movement. IdempotencyKey is unique per initiator and type so retries replay.
 type Transaction struct {
 	model.Model
 

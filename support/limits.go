@@ -7,8 +7,10 @@ import (
 	"strings"
 )
 
+// RateLimitPerMinute reads envKey, or fallback. LOAD_TEST raises the cap so load tests are not 429-bound.
 func RateLimitPerMinute(envKey string, fallback int) int {
 	if loadTestEnabled() {
+		// LOAD_TEST rate limits: 100_000 per minute so k6 measures wallet throughput.
 		return 100_000
 	}
 	raw := strings.TrimSpace(os.Getenv(envKey))

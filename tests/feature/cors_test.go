@@ -1,3 +1,4 @@
+// CORS feature tests prove allowed Nuxt origins, rejected unknown origins, and Flutter calls with no Origin.
 package feature_test
 
 import (
@@ -8,6 +9,7 @@ import (
 	"app/tests"
 )
 
+// TestNuxtOriginCanPreflightRegister proves a localhost Nuxt origin may preflight register.
 func TestNuxtOriginCanPreflightRegister(t *testing.T) {
 	client := tests.New(t)
 	request := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/register", nil)
@@ -19,6 +21,7 @@ func TestNuxtOriginCanPreflightRegister(t *testing.T) {
 		AssertHeader("Access-Control-Allow-Origin", "http://localhost:3001")
 }
 
+// TestUnknownBrowserOriginIsNotAllowed proves an unknown Origin is not echoed back.
 func TestUnknownBrowserOriginIsNotAllowed(t *testing.T) {
 	client := tests.New(t)
 	request := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/register", nil)
@@ -29,6 +32,7 @@ func TestUnknownBrowserOriginIsNotAllowed(t *testing.T) {
 	client.Do(request).AssertHeaderMissing("Access-Control-Allow-Origin")
 }
 
+// TestFlutterRequestsWithoutOriginStillReachTheAPI proves native calls with no Origin header still succeed.
 func TestFlutterRequestsWithoutOriginStillReachTheAPI(t *testing.T) {
 	client := tests.New(t)
 

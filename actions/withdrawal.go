@@ -13,6 +13,7 @@ import (
 	"app/support"
 )
 
+// SaveBankAccount stores an encrypted account number and a Paystack recipient code.
 func SaveBankAccount(ctx context.Context, user models.User, bankCode, accountNumber, accountName string) (*models.BankAccount, error) {
 	if len(accountNumber) < 10 {
 		return nil, support.Unprocessable("account number must be 10 digits")
@@ -38,6 +39,8 @@ func SaveBankAccount(ctx context.Context, user models.User, bankCode, accountNum
 	return &account, nil
 }
 
+// Withdraw debits kobo from the wallet into payout clearing, then asks Paystack to pay the bank.
+// KYC must be verified. A repeated idempotency key returns the original transaction.
 func Withdraw(ctx context.Context, user models.User, bankID string, amount int64, idempotency string) (*models.Transaction, error) {
 	if err := Boot(ctx); err != nil {
 		return nil, err
@@ -51,9 +54,11 @@ func Withdraw(ctx context.Context, user models.User, bankID string, amount int64
 	if idempotency == "" {
 		return nil, support.Unprocessable("idempotency key is required")
 	}
+	// amount is kobo. The withdrawal cap is also stored in kobo.
 	if max := SettingInt(ctx, SettingWithdrawalMax, 50_000_000); amount > max {
 		return nil, support.Unprocessable("amount exceeds the withdrawal limit")
 	}
+	// Idempotency replay: return the original withdrawal before locking wallets.
 	if existing, err := findIdempotent(ctx, user.ID, models.TxWithdrawal, idempotency); err == nil {
 		return &existing, nil
 	}
@@ -74,9 +79,11 @@ func Withdraw(ctx context.Context, user models.User, bankID string, amount int64
 
 	var tx models.Transaction
 	err = db.TransactionWithAttempts(ctx, 3, func(ctx context.Context) error {
+		// UUID lock order on wallet and payout clearing.
 		if err := LockAccounts(ctx, wallet.LedgerAccountID, payout.ID); err != nil {
 			return err
 		}
+		// Spendable balance is rebuilt from ledger entries, in kobo.
 		balance, err := BalanceKobo(ctx, wallet.LedgerAccountID)
 		if err != nil {
 			return err
@@ -156,6 +163,7 @@ func Withdraw(ctx context.Context, user models.User, bankID string, amount int64
 		}
 	}
 
+	// Mail failure must not roll back money: the debit already committed.
 	_ = Notify(ctx, user.ID, "withdrawal_pending", "withdrawal_pending:"+tx.ID.String(), map[string]any{
 		"transaction_id": tx.ID.String(),
 		"amount_kobo":    amount,
@@ -164,6 +172,7 @@ func Withdraw(ctx context.Context, user models.User, bankID string, amount int64
 	return &tx, nil
 }
 
+// CompleteWithdrawal marks a pending payout successful. A second call is a no-op.
 func CompleteWithdrawal(ctx context.Context, tx *models.Transaction) error {
 	if tx.Status == models.StatusSuccess {
 		return nil
@@ -184,6 +193,7 @@ func CompleteWithdrawal(ctx context.Context, tx *models.Transaction) error {
 	return Audit(ctx, "system", nil, "withdrawal.success", "transaction", &tx.ID, nil, map[string]any{"status": "success"}, nil)
 }
 
+// ReverseWithdrawal credits the wallet back from payout clearing when a payout fails.
 func ReverseWithdrawal(ctx context.Context, tx *models.Transaction, reason string) error {
 	if tx.Status == models.StatusReversed {
 		return nil
@@ -208,6 +218,7 @@ func ReverseWithdrawal(ctx context.Context, tx *models.Transaction, reason strin
 			return nil
 		}
 
+		// UUID lock order on wallet and payout clearing.
 		if err := LockAccounts(ctx, wallet.LedgerAccountID, payout.ID); err != nil {
 			return err
 		}

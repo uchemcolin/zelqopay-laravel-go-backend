@@ -16,10 +16,12 @@ import (
 	"app/support"
 )
 
+// WalletCode returns the ledger account code for a user's wallet.
 func WalletCode(userID uuid.UUID) string {
 	return "wallet:" + userID.String()
 }
 
+// EnsureSystemAccounts creates Paystack clearing and payout clearing if they are missing.
 func EnsureSystemAccounts(ctx context.Context) error {
 	accounts := []models.LedgerAccount{
 		{Code: models.AccountPaystackClearing, Name: "Paystack clearing", OwnerType: models.OwnerSystem, Currency: models.CurrencyNGN, NormalBalance: models.NormalDebit},
@@ -39,6 +41,7 @@ func EnsureSystemAccounts(ctx context.Context) error {
 	return nil
 }
 
+// CreateWalletForUser creates a credit-normal ledger account and the wallet row that points at it.
 func CreateWalletForUser(ctx context.Context, user *models.User) (*models.Wallet, error) {
 	account := models.LedgerAccount{
 		Code:          WalletCode(user.ID),
@@ -64,14 +67,18 @@ func CreateWalletForUser(ctx context.Context, user *models.User) (*models.Wallet
 	return &wallet, nil
 }
 
+// WalletForUser loads the wallet row for a user id.
 func WalletForUser(ctx context.Context, userID uuid.UUID) (models.Wallet, error) {
 	return model.Query[models.Wallet]().WhereEq("user_id", userID).First(ctx)
 }
 
+// AccountByCode loads a ledger account by its unique code.
 func AccountByCode(ctx context.Context, code string) (models.LedgerAccount, error) {
 	return model.Query[models.LedgerAccount]().WhereEq("code", code).First(ctx)
 }
 
+// BalanceKobo rebuilds the account balance from ledger entries, in kobo.
+// Credits add; debits subtract. This is the spendable source of truth.
 func BalanceKobo(ctx context.Context, accountID uuid.UUID) (int64, error) {
 	return db.SelectOne[int64](ctx, `
 		select coalesce(sum(case when direction = 'credit' then amount_kobo else -amount_kobo end), 0)
@@ -80,19 +87,22 @@ func BalanceKobo(ctx context.Context, accountID uuid.UUID) (int64, error) {
 	`, accountID)
 }
 
+// DisplayBalanceKobo returns the cached kobo balance when present, otherwise rebuilds from entries.
 func DisplayBalanceKobo(ctx context.Context, accountID uuid.UUID) (int64, error) {
 	account, err := model.Find[models.LedgerAccount](ctx, accountID)
 	if err != nil {
 		return 0, err
 	}
+	// Cached balances are a display shortcut. Missing cache falls back to the ledger sum.
 	if account.CachedBalanceKobo != nil {
 		return *account.CachedBalanceKobo, nil
 	}
 	return BalanceKobo(ctx, accountID)
 }
 
+// LockAccounts takes FOR UPDATE locks on ledger accounts in UUID string order.
 func LockAccounts(ctx context.Context, ids ...uuid.UUID) error {
-	// Lock in UUID order so two transfers that touch the same wallets cannot deadlock.
+	// UUID lock order: two transfers that touch the same wallets cannot deadlock.
 	sorted := append([]uuid.UUID(nil), ids...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].String() < sorted[j].String() })
 
@@ -106,15 +116,18 @@ func LockAccounts(ctx context.Context, ids ...uuid.UUID) error {
 	return nil
 }
 
+// Posting is one debit or credit line in kobo for a ledger post.
 type Posting struct {
 	AccountID uuid.UUID
 	Direction models.Direction
 	Amount    int64
 }
 
+// Post writes balanced ledger entries in kobo, then rebuilds cached balances from those entries.
 func Post(ctx context.Context, tx *models.Transaction, postings []Posting) error {
 	var debits, credits int64
 	for _, posting := range postings {
+		// Ledger amounts are positive kobo. Direction carries the sign.
 		if posting.Amount <= 0 {
 			return support.Unprocessable("ledger amounts must be positive")
 		}
@@ -151,6 +164,7 @@ func refreshCachedBalances(ctx context.Context, postings []Posting) error {
 			continue
 		}
 		seen[posting.AccountID] = struct{}{}
+		// Cached balances are rebuilt from ledger entries after every post.
 		balance, err := BalanceKobo(ctx, posting.AccountID)
 		if err != nil {
 			return err
@@ -166,6 +180,7 @@ func refreshCachedBalances(ctx context.Context, postings []Posting) error {
 	return nil
 }
 
+// AssertLedgerBalanced checks that global debit kobo equals global credit kobo.
 func AssertLedgerBalanced(ctx context.Context) error {
 	totals, err := db.SelectOne[struct {
 		Debits  int64 `db:"debits"`

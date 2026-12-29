@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+// NormalizeDatabaseEnv rewrites DATABASE_URL and DOCKER_DATABASE_URL in the process environment.
 func NormalizeDatabaseEnv() {
 	for _, key := range []string{"DATABASE_URL", "DOCKER_DATABASE_URL"} {
 		raw := strings.TrimSpace(os.Getenv(key))
@@ -17,6 +18,8 @@ func NormalizeDatabaseEnv() {
 	}
 }
 
+// NormalizeDatabaseURL strips a pasted env prefix, maps postgresql:// to postgres://,
+// and adds sslmode=require for Supabase and RDS hosts that omit sslmode.
 func NormalizeDatabaseURL(raw string) string {
 	value := strings.TrimSpace(raw)
 	value = strings.TrimPrefix(value, "DATABASE_URL=")
@@ -34,6 +37,7 @@ func NormalizeDatabaseURL(raw string) string {
 
 	query := parsed.Query()
 	host := strings.ToLower(parsed.Hostname())
+	// DATABASE_URL rewrite for Supabase: hosted Postgres needs sslmode=require.
 	if query.Get("sslmode") == "" && (strings.Contains(host, "supabase.") || strings.Contains(host, "rds.amazonaws.com")) {
 		query.Set("sslmode", "require")
 		parsed.RawQuery = query.Encode()

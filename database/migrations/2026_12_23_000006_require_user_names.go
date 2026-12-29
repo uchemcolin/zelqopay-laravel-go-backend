@@ -1,3 +1,4 @@
+// requireUserNames fills blank firstname/lastname and sets both columns NOT NULL.
 package migrations
 
 import (
@@ -12,6 +13,7 @@ func requireUserNames(ctx context.Context) error {
 	if err != nil || !hasFirst {
 		return err
 	}
+	// Backfill empty names so the NOT NULL constraint can be applied.
 	if _, err := db.Exec(ctx, "UPDATE users SET firstname = 'Wallet' WHERE firstname IS NULL OR firstname = ''"); err != nil {
 		return err
 	}

@@ -1,3 +1,4 @@
+// Seeders create local admin and wallet users, then fund and transfer kobo for demos.
 package seeders
 
 import (
@@ -13,6 +14,7 @@ import (
 	"app/support"
 )
 
+// All is the seeder list. The database seeder runs without model events.
 var All = []laravel.Seeder{
 	{Name: "database", Run: database, WithoutEvents: true},
 }
@@ -41,6 +43,7 @@ func database(ctx context.Context) error {
 
 	_ = admin
 
+	// Funding amounts are kobo. Idempotency keys make a re-seed reuse the same rows.
 	if _, err := actions.InitiateFunding(ctx, ada, 250_000_00, "seed-ada-fund"); err != nil {
 		return err
 	}

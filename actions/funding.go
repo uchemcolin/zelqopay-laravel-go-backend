@@ -18,11 +18,14 @@ import (
 	"app/support"
 )
 
+// FundingResult is the pending funding transaction and the checkout URL the client should open.
 type FundingResult struct {
 	Transaction      models.Transaction `json:"transaction"`
 	AuthorizationURL string             `json:"authorization_url"`
 }
 
+// InitiateFunding creates a pending funding row in kobo and asks Paystack for a checkout URL.
+// A repeated idempotency key returns the original transaction.
 func InitiateFunding(ctx context.Context, user models.User, amount int64, idempotency string) (*FundingResult, error) {
 	if err := Boot(ctx); err != nil {
 		return nil, err
@@ -34,12 +37,14 @@ func InitiateFunding(ctx context.Context, user models.User, amount int64, idempo
 		return nil, support.Unprocessable("idempotency key is required")
 	}
 
+	// Idempotency replay: return the original funding row and checkout URL.
 	if existing, err := findIdempotent(ctx, user.ID, models.TxFunding, idempotency); err == nil {
 		url, _ := existing.Metadata.V["authorization_url"].(string)
 		return &FundingResult{Transaction: existing, AuthorizationURL: url}, nil
 	}
 
 	if !user.IsVerified() {
+		// Unverified funding cap is stored in kobo.
 		if limit := SettingInt(ctx, SettingUnverifiedFundingLimit, 5_000_000); amount > limit {
 			return nil, support.Forbidden("verify your identity to fund above the unverified limit")
 		}
@@ -119,6 +124,7 @@ func InitiateFunding(ctx context.Context, user models.User, amount int64, idempo
 	return &FundingResult{Transaction: tx, AuthorizationURL: init.AuthorizationURL}, nil
 }
 
+// CreditFunding posts the clearing debit and wallet credit. A second call on a successful row is a no-op.
 func CreditFunding(ctx context.Context, tx *models.Transaction) error {
 	if tx.Type != models.TxFunding {
 		return support.Unprocessable("not a funding transaction")
@@ -144,11 +150,13 @@ func CreditFunding(ctx context.Context, tx *models.Transaction) error {
 		if err != nil {
 			return err
 		}
+		// Idempotent credit: a webhook replay that already succeeded must not post again.
 		if fresh.Status == models.StatusSuccess {
 			*tx = fresh
 			return nil
 		}
 
+		// UUID lock order on wallet and Paystack clearing accounts.
 		if err := LockAccounts(ctx, wallet.LedgerAccountID, clearing.ID); err != nil {
 			return err
 		}
@@ -167,6 +175,7 @@ func CreditFunding(ctx context.Context, tx *models.Transaction) error {
 		*tx = fresh
 
 		if fresh.InitiatorUserID != nil {
+			// Mail failure must not roll back money: Notify runs after the ledger post.
 			_ = Notify(ctx, *fresh.InitiatorUserID, "funding_success", "funding_success:"+fresh.ID.String(), map[string]any{
 				"transaction_id": fresh.ID.String(),
 				"amount_kobo":    fresh.AmountKobo,
@@ -179,6 +188,7 @@ func CreditFunding(ctx context.Context, tx *models.Transaction) error {
 	})
 }
 
+// FailFunding marks a funding row failed unless it already reached a terminal status.
 func FailFunding(ctx context.Context, tx *models.Transaction, reason string) error {
 	if tx.Status == models.StatusSuccess || tx.Status == models.StatusFailed || tx.Status == models.StatusExpired {
 		return nil
@@ -188,6 +198,7 @@ func FailFunding(ctx context.Context, tx *models.Transaction, reason string) err
 	return model.Save(ctx, tx)
 }
 
+// ExpirePendingFunding marks pending funding rows whose expires_at has passed.
 func ExpirePendingFunding(ctx context.Context) error {
 	now := date.Now(ctx)
 	_, err := db.Table("transactions").
@@ -202,6 +213,7 @@ func ExpirePendingFunding(ctx context.Context) error {
 	return err
 }
 
+// IngestWebhook stores a provider event once, rejects a bad signature, and queues processing.
 func IngestWebhook(ctx context.Context, raw []byte, paystackSig, legacySig string) error {
 	client := services.From(ctx).Paystack
 	valid := client.VerifySignature(raw, paystackSig, legacySig)
@@ -222,6 +234,7 @@ func IngestWebhook(ctx context.Context, raw []byte, paystackSig, legacySig strin
 	}
 	if err := model.Create(ctx, &event); err != nil {
 		if db.IsUniqueViolation(err) {
+			// Provider event id is unique, so a webhook replay is accepted and ignored.
 			return nil
 		}
 		return err
@@ -234,6 +247,7 @@ func IngestWebhook(ctx context.Context, raw []byte, paystackSig, legacySig strin
 	return err
 }
 
+// ProcessProviderEvent applies a stored webhook to the matching transaction.
 func ProcessProviderEvent(ctx context.Context, id uuid.UUID) error {
 	event, err := model.Find[models.ProviderEvent](ctx, id)
 	if err != nil {

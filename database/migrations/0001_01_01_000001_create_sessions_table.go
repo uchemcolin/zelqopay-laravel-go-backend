@@ -1,3 +1,4 @@
+// createSessionsTable creates the framework sessions table with user and last-activity indexes.
 package migrations
 
 import (
@@ -7,6 +8,7 @@ import (
 )
 
 func createSessionsTable(ctx context.Context) error {
+	// sessions stores server-side session payloads. user_id and last_activity are indexed for cleanup.
 	return schema.Create(ctx, "sessions", func(table *schema.Blueprint) {
 		table.String("id").Primary()
 		table.UUID("user_id").Nullable().Index()

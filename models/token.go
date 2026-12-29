@@ -1,3 +1,4 @@
+// API tokens and OTP challenges store hashes. Raw tokens and OTP codes never go in the database.
 package models
 
 import (
@@ -8,6 +9,7 @@ import (
 	"go.laravel.com/model"
 )
 
+// APIToken is a hashed bearer token. TokenHash is SHA-256 of the raw token and is hidden from JSON.
 type APIToken struct {
 	model.Model
 
@@ -21,15 +23,19 @@ type APIToken struct {
 	CreatedAt  time.Time  `json:"created_at"`
 }
 
+// TableName maps APIToken to api_tokens.
 func (APIToken) TableName() string { return "api_tokens" }
 
+// OTPPurpose is why an email challenge was issued.
 type OTPPurpose string
 
+// OTP purpose values.
 const (
 	OTPLogin       OTPPurpose = "login"
 	OTPVerifyEmail OTPPurpose = "verify_email"
 )
 
+// EmailOTPChallenge stores a hashed OTP. CodeHash is SHA-256 of the mailed code.
 type EmailOTPChallenge struct {
 	model.Model
 
@@ -46,4 +52,5 @@ type EmailOTPChallenge struct {
 	CreatedAt    time.Time  `json:"created_at"`
 }
 
+// TableName maps EmailOTPChallenge to email_otp_challenges.
 func (EmailOTPChallenge) TableName() string { return "email_otp_challenges" }

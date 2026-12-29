@@ -1,3 +1,4 @@
+// Phone is the request validation rule for E.164 and Nigerian local numbers.
 package rules
 
 import (
@@ -8,8 +9,10 @@ import (
 	"app/support"
 )
 
+// Phone accepts an empty value, E.164, or a Nigerian local mobile number.
 type Phone struct{}
 
+// Validate fails the field when a non-empty phone is neither E.164 nor Nigerian local.
 func (Phone) Validate(ctx context.Context, field validation.Field) error {
 	value := field.String()
 	if value == "" {

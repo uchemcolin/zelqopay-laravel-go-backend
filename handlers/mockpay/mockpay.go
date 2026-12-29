@@ -1,4 +1,17 @@
-// Mock checkout stands in for Paystack when PAYSTACK_SECRET_KEY is empty. Pay posts a signed charge.success into the same webhook ingest path.
+// Package mockpay stands in for Paystack checkout when mock mode is enabled.
+//
+// Flow: GET /api/v1/mock/checkout/{reference} renders a local pay page for
+// a pending funding row. POST /api/v1/mock/checkout/{reference}/pay builds
+// a charge.success payload, signs it with the same HMAC used for live
+// webhooks, and feeds it into the same ingest path. Wallet credit still
+// happens in webhook processing, not in this handler.
+//
+// Constraints: these routes are unauthenticated, matching a hosted
+// checkout page. The reference must match provider_reference on a funding
+// transaction.
+//
+// Failure cases: 404 when the reference is unknown. Ingest failures
+// (including a bad mock signature) surface from the shared webhook path.
 package mockpay
 
 import (
@@ -16,6 +29,8 @@ import (
 	"app/support"
 )
 
+// Checkout renders the mock Paystack page for a funding reference.
+// Success is 200 HTML. An unknown provider_reference returns 404.
 func Checkout(r *web.Request) *web.Response {
 	ref := r.PathValue("reference")
 	tx, err := model.Query[models.Transaction]().WhereEq("provider_reference", ref).First(r)
@@ -34,6 +49,10 @@ func Checkout(r *web.Request) *web.Response {
 	return web.HTML(html)
 }
 
+// Pay marks a mock checkout as paid by posting a signed charge.success
+// into the same ingest path used by live Paystack webhooks. Success is
+// 200 HTML. An unknown reference returns 404. Credit is applied later by
+// the provider-event job, so a replay still credits once.
 func Pay(r *web.Request) *web.Response {
 	ref := r.PathValue("reference")
 	tx, err := model.Query[models.Transaction]().WhereEq("provider_reference", ref).First(r)
@@ -52,11 +71,14 @@ func Pay(r *web.Request) *web.Response {
 	}
 	raw, _ := json.Marshal(payload)
 	secret := services.From(r).Paystack.Secret
+	// Sign the exact JSON bytes that ingest will HMAC-check.
 	sig := paystack.SignMock(secret, raw)
 
 	req, _ := http.NewRequest(http.MethodPost, services.From(r).AppURL+"/api/webhooks/paystack", nil)
 	_ = req
 
+	// Call ingest in-process with the legacy signature header so mock pay
+	// exercises the same verification and idempotent event store as Paystack.
 	if err := actions.IngestWebhook(r, raw, "", sig); err != nil {
 		return web.Fail(err)
 	}

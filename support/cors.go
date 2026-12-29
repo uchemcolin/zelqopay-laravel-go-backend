@@ -8,6 +8,7 @@ import (
 
 const defaultCORSAllowedOrigins = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3100,http://127.0.0.1:3100"
 
+// CORSAllowedOrigins returns the unique browser origins allowed to call the API.
 func CORSAllowedOrigins() []string {
 	raw := strings.TrimSpace(os.Getenv("CORS_ALLOWED_ORIGINS"))
 	if raw == "" {

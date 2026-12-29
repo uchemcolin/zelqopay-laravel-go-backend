@@ -14,6 +14,10 @@ import (
 	"app/support"
 )
 
+// Transfer moves kobo from the sender wallet to the recipient wallet.
+// Amounts are integer kobo. A repeated idempotency key returns the original
+// transaction instead of posting a second debit. Wallet rows are locked in
+// UUID order so two concurrent transfers cannot deadlock.
 func Transfer(ctx context.Context, sender models.User, recipientLogin, idempotency string, amount int64) (*models.Transaction, error) {
 	if amount <= 0 {
 		return nil, support.Unprocessable("amount must be positive")
@@ -21,10 +25,13 @@ func Transfer(ctx context.Context, sender models.User, recipientLogin, idempoten
 	if idempotency == "" {
 		return nil, support.Unprocessable("idempotency key is required")
 	}
+	// amount is kobo. The transfer cap is also stored in kobo.
 	if max := SettingInt(ctx, SettingTransferMax, 100_000_000); amount > max {
 		return nil, support.Unprocessable("amount exceeds the transfer limit")
 	}
 
+	// Idempotency replay: look up the key before locking wallets so a client
+	// retry returns the original transaction without taking row locks.
 	if existing, err := findIdempotent(ctx, sender.ID, models.TxTransfer, idempotency); err == nil {
 		return &existing, nil
 	}
@@ -48,10 +55,12 @@ func Transfer(ctx context.Context, sender models.User, recipientLogin, idempoten
 
 	var tx models.Transaction
 	err = db.TransactionWithAttempts(ctx, 3, func(ctx context.Context) error {
+		// UUID lock order: LockAccounts sorts ledger account ids before FOR UPDATE.
 		if err := LockAccounts(ctx, senderWallet.LedgerAccountID, recipientWallet.LedgerAccountID); err != nil {
 			return err
 		}
 
+		// Spendable balance is rebuilt from ledger entries, in kobo.
 		balance, err := BalanceKobo(ctx, senderWallet.LedgerAccountID)
 		if err != nil {
 			return err
@@ -79,6 +88,8 @@ func Transfer(ctx context.Context, sender models.User, recipientLogin, idempoten
 		}
 		if err := model.Create(ctx, &tx); err != nil {
 			if db.IsUniqueViolation(err) {
+				// A concurrent retry won the unique (initiator, type, key) race.
+				// Return the original row; do not post a second debit.
 				existing, findErr := findIdempotent(ctx, sender.ID, models.TxTransfer, idempotency)
 				if findErr != nil {
 					return err
@@ -108,6 +119,7 @@ func Transfer(ctx context.Context, sender models.User, recipientLogin, idempoten
 		return nil, err
 	}
 
+	// Mail failure must not roll back money: Notify runs after the ledger commit.
 	_ = Notify(ctx, sender.ID, "transfer_sent", "transfer_sent:"+tx.ID.String(), map[string]any{
 		"transaction_id": tx.ID.String(),
 		"reference":      tx.Reference,
@@ -126,6 +138,7 @@ var errIdempotentReplay = errString("idempotent replay")
 
 type errString string
 
+// Error returns the sentinel replay message.
 func (e errString) Error() string { return string(e) }
 
 func findIdempotent(ctx context.Context, userID uuid.UUID, typ models.TxType, key string) (models.Transaction, error) {
@@ -136,7 +149,10 @@ func findIdempotent(ctx context.Context, userID uuid.UUID, typ models.TxType, ke
 		First(ctx)
 }
 
+// History lists transactions the user sent or received, newest first.
+// limit is capped at 50. A missing or oversized limit falls back to 20.
 func History(ctx context.Context, user models.User, cursor, typ, status string, limit int) ([]models.Transaction, *string, error) {
+	// Page cap 50: history cannot dump the whole table.
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
@@ -176,6 +192,7 @@ func History(ctx context.Context, user models.User, cursor, typ, status string, 
 	return rows, next, nil
 }
 
+// LookupRecipient trims whitespace from a login string used to find a transfer recipient.
 func LookupRecipient(login string) string {
 	return strings.TrimSpace(login)
 }

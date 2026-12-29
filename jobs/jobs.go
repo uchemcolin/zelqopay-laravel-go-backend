@@ -3,6 +3,7 @@ package jobs
 
 import "app/actions"
 
+// All is the job list registered with the queue worker.
 var All = []any{
 	actions.DeliverNotificationJob{},
 	actions.ProcessProviderEventJob{},

@@ -13,6 +13,7 @@ import (
 	"app/models"
 )
 
+// Audit writes one audit_logs row. Correlation id comes from the request, or a new UUID when none is set.
 func Audit(ctx context.Context, actorType string, actorID *uuid.UUID, action, targetType string, targetID *uuid.UUID, before, after map[string]any, ip *string) error {
 	correlation := web.RequestID(ctx)
 	if correlation == "" {

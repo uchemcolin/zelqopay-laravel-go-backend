@@ -1,3 +1,4 @@
+// splitUserNames replaces users.name with firstname, middlename, and lastname, then requires first and last.
 package migrations
 
 import (
@@ -29,6 +30,7 @@ func splitUserNames(ctx context.Context) error {
 		return err
 	}
 	if !hasFirst {
+		// Add nullable name columns so existing rows can be backfilled before NOT NULL.
 		if err := schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 			table.String("firstname").Nullable()
 			table.String("middlename").Nullable()
@@ -62,6 +64,7 @@ func splitUserNames(ctx context.Context) error {
 		return err
 	}
 
+	// firstname and lastname become required after the backfill.
 	_, err = db.Exec(ctx, "ALTER TABLE users ALTER COLUMN firstname SET NOT NULL")
 	if err != nil {
 		return err

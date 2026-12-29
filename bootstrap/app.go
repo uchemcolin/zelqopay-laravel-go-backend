@@ -1,4 +1,18 @@
-// Bootstrap wires routes, CORS on api/*, Redis-backed throttles, jobs, and the scheduler.
+// Package bootstrap wires the Laravel Go application: routes, middleware,
+// database drivers, migrations, seeders, commands, schedule, listeners,
+// jobs, and services.
+//
+// Flow: main calls Options and laravel.Run. Web, API, and Channels come
+// from routes. Health is /up. API traffic on api/* gets CORS and a global
+// per-minute throttle; route groups add tighter auth, money, and read
+// buckets.
+//
+// Constraints: CORS is limited to api/* and the configured frontend
+// origins. Rate-limit headers Retry-After, X-RateLimit-Limit, and
+// X-RateLimit-Remaining are exposed to browsers.
+//
+// Failure cases: throttle exhaustion returns 429. CORS rejection is
+// handled by the framework middleware before handlers run.
 package bootstrap
 
 import (
@@ -26,6 +40,9 @@ import (
 	"app/support"
 )
 
+// Options returns the application configuration passed to laravel.Run.
+// It mounts web, API, and channel routes, enables Postgres, and builds
+// services (including the Paystack client) per request context.
 func Options() laravel.Options {
 	return laravel.Options{
 		Routes: laravel.Routes{
@@ -46,6 +63,7 @@ func Options() laravel.Options {
 				ExposedHeaders: []string{"Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining"},
 				MaxAge:         time.Hour,
 			})
+			// Global API throttle sits above the tighter auth, money, and read buckets.
 			m.API.Append(middleware.ThrottlePerMinute(support.RateLimitPerMinute("API_RATE_LIMIT_PER_MINUTE", 120)).WithBucket("api"))
 		},
 		Views: resources.Views,

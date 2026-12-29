@@ -1,3 +1,4 @@
+// createCacheTable creates the framework cache tables used by the database cache store.
 package migrations
 
 import (
@@ -7,5 +8,6 @@ import (
 )
 
 func createCacheTable(ctx context.Context) error {
+	// Framework cache tables. Rate limits and other cache keys live here when CACHE_STORE=database.
 	return cache.CreateTables(ctx)
 }

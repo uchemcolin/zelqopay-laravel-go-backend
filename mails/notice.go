@@ -1,3 +1,4 @@
+// Notice is the wallet activity email. Amounts in the body are already formatted from kobo.
 package mails
 
 import (
@@ -7,6 +8,7 @@ import (
 	"go.laravel.com/mail"
 )
 
+// Notice is a wallet or KYC update mailed after a committed action.
 type Notice struct {
 	Firstname string
 	Title     string
@@ -16,6 +18,7 @@ type Notice struct {
 	Status    string
 }
 
+// Build returns the notice subject and view. Mail failure is handled by the caller and must not undo money.
 func (m Notice) Build(ctx context.Context) mail.Message {
 	subject := m.Title
 	if m.Amount != "" {
